@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>THE SYSTEM — Level Up Your Real Life</title>
+  <meta name="description" content="A real-life leveling system. Complete daily quests, earn XP, raise your stats and climb from E-Rank to S-Rank." />
+  <meta name="theme-color" content="#05070f" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="particles" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <!-- ============ AWAKENING SCREEN ============ -->
+  <section id="awakening" class="screen hidden">
+    <div class="sys-window awaken-window">
+      <div class="sys-head"><span class="sys-icon">!</span><span>NOTIFICATION</span></div>
+      <p class="typewriter" id="awakenText"></p>
+      <form id="awakenForm" class="awaken-form hidden" autocomplete="off">
+        <label for="hunterName">Enter your name, Player.</label>
+        <input id="hunterName" maxlength="20" placeholder="Your name" required />
+        <div class="choice-row">
+          <span>Choose your path:</span>
+          <div class="chips" id="pathChips">
+            <button type="button" class="chip active" data-path="balanced">Balanced</button>
+            <button type="button" class="chip" data-path="fitness">Warrior (Fitness)</button>
+            <button type="button" class="chip" data-path="study">Mage (Study)</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-glow">ACCEPT</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ============ MAIN APP ============ -->
+  <main id="app" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">◆</span>
+        <span class="brand-text">THE SYSTEM</span>
+      </div>
+      <div class="topbar-right">
+        <div class="streak" title="Daily streak"><span class="flame">🔥</span><span id="streakCount">0</span></div>
+        <div class="gold" title="Gold"><span class="coin">◈</span><span id="goldCount">0</span></div>
+        <button class="icon-btn" id="soundBtn" title="Toggle sound" aria-label="Toggle sound">🔊</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="status" role="tab">Status</button>
+      <button class="tab" data-tab="quests" role="tab">Quests</button>
+      <button class="tab" data-tab="records" role="tab">Records</button>
+      <button class="tab" data-tab="settings" role="tab">System</button>
+    </nav>
+
+    <!-- STATUS -->
+    <section class="panel active" id="tab-status">
+      <div class="sys-window status-window">
+        <div class="sys-head"><span class="sys-icon">i</span><span>STATUS</span></div>
+        <div class="status-top">
+          <div class="rank-badge" id="rankBadge"><div class="rank-inner"><span id="rankLetter">E</span><small>RANK</small></div></div>
+          <div class="identity">
+            <div class="row"><span class="lbl">NAME</span><span class="val" id="pName">—</span></div>
+            <div class="row"><span class="lbl">LEVEL</span><span class="val big" id="pLevel">1</span></div>
+            <div class="row"><span class="lbl">JOB</span><span class="val" id="pJob">None</span></div>
+            <div class="row"><span class="lbl">TITLE</span><span class="val title-val" id="pTitle">The Awakened</span></div>
+          </div>
+        </div>
+
+        <div class="bars">
+          <div class="bar-row">
+            <span class="bar-lbl">HP</span>
+            <div class="bar hp"><div class="fill" id="hpFill"></div></div>
+            <span class="bar-num" id="hpNum">100/100</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-lbl">MP</span>
+            <div class="bar mp"><div class="fill" id="mpFill"></div></div>
+            <span class="bar-num" id="mpNum">10/10</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-lbl">EXP</span>
+            <div class="bar xp"><div class="fill" id="xpFill"></div></div>
+            <span class="bar-num" id="xpNum">0/100</span>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <div class="points-row">
+          <span>Available Points: <b id="statPoints">0</b></span>
+          <span class="hint" id="pointsHint">Complete quests to earn points</span>
+        </div>
+      </div>
+
+      <div class="sys-window daily-mini">
+        <div class="sys-head"><span class="sys-icon">!</span><span>DAILY QUEST STATUS</span></div>
+        <div class="mini-row">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 120 120" class="ring">
+              <circle cx="60" cy="60" r="52" class="ring-bg" />
+              <circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg" />
+            </svg>
+            <div class="ring-text"><b id="ringPct">0%</b><small>complete</small></div>
+          </div>
+          <div class="mini-info">
+            <p id="miniMsg">Your daily quest awaits.</p>
+            <p class="timer">Time remaining: <b id="timeLeft">--:--:--</b></p>
+            <button class="btn btn-primary" data-goto="quests">OPEN QUESTS</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUESTS -->
+    <section class="panel" id="tab-quests">
+      <div class="sys-window quest-window">
+        <div class="sys-head"><span class="sys-icon">!</span><span>QUEST INFO</span></div>
+        <h2 class="quest-title">[Daily Quest: Become Stronger]</h2>
+        <p class="quest-sub">Goals reset at midnight. Failing to complete them will result in a <span class="danger">penalty</span>.</p>
+        <ul class="goal-list" id="goalList"></ul>
+        <div class="quest-foot">
+          <span class="warn">⚠ WARNING: Failure to complete the daily quest will result in an appropriate penalty.</span>
+          <span class="timer">⏳ <b id="timeLeft2">--:--:--</b></span>
+        </div>
+      </div>
+
+      <div class="sys-window">
+        <div class="sys-head"><span class="sys-icon">+</span><span>SIDE QUESTS</span></div>
+        <ul class="side-list" id="sideList"></ul>
+        <form id="sideForm" class="side-form" autocomplete="off">
+          <input id="sideName" placeholder="New side quest (e.g. Read 20 pages)" maxlength="60" required />
+          <select id="sideStat" aria-label="Stat reward">
+            <option value="STR">STR</option>
+            <option value="AGI">AGI</option>
+            <option value="VIT">VIT</option>
+            <option value="INT" selected>INT</option>
+            <option value="PER">PER</option>
+          </select>
+          <select id="sideDiff" aria-label="Difficulty">
+            <option value="E">E · 10xp</option>
+            <option value="D" selected>D · 20xp</option>
+            <option value="C">C · 35xp</option>
+            <option value="B">B · 50xp</option>
+            <option value="A">A · 80xp</option>
+          </select>
+          <button class="btn btn-primary" type="submit">ADD</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- RECORDS -->
+    <section class="panel" id="tab-records">
+      <div class="sys-window">
+        <div class="sys-head"><span class="sys-icon">i</span><span>HUNTER RECORDS</span></div>
+        <div class="record-cards">
+          <div class="rcard"><small>Total EXP</small><b id="rTotalXp">0</b></div>
+          <div class="rcard"><small>Best Streak</small><b id="rBest">0</b></div>
+          <div class="rcard"><small>Days Cleared</small><b id="rCleared">0</b></div>
+          <div class="rcard"><small>Penalties</small><b id="rPen">0</b></div>
+        </div>
+        <h3 class="sec-title">Last 35 Days</h3>
+        <div class="heatmap" id="heatmap"></div>
+        <div class="legend"><span><i class="lg c0"></i>Missed</span><span><i class="lg c1"></i>Partial</span><span><i class="lg c2"></i>Cleared</span></div>
+      </div>
+
+      <div class="sys-window">
+        <div class="sys-head"><span class="sys-icon">★</span><span>TITLES</span></div>
+        <ul class="title-list" id="titleList"></ul>
+      </div>
+
+      <div class="sys-window">
+        <div class="sys-head"><span class="sys-icon">≡</span><span>SYSTEM LOG</span></div>
+        <ul class="log-list" id="logList"></ul>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="panel" id="tab-settings">
+      <div class="sys-window">
+        <div class="sys-head"><span class="sys-icon">⚙</span><span>DAILY QUEST SETUP</span></div>
+        <p class="muted">Customize your daily goals. Changes apply from today.</p>
+        <ul class="edit-goals" id="editGoals"></ul>
+        <form id="goalForm" class="side-form" autocomplete="off">
+          <input id="goalName" placeholder="Goal (e.g. Push-ups)" maxlength="30" required />
+          <input id="goalTarget" type="number" min="1" max="100000" placeholder="Target" required />
+          <input id="goalUnit" placeholder="Unit" maxlength="10" />
+          <select id="goalStat" aria-label="Stat">
+            <option>STR</option><option>AGI</option><option>VIT</option><option>INT</option><option>PER</option>
+          </select>
+          <button class="btn btn-primary" type="submit">ADD</button>
+        </form>
+      </div>
+
+      <div class="sys-window">
+        <div class="sys-head"><span class="sys-icon">⚙</span><span>DATA</span></div>
+        <div class="btn-row">
+          <button class="btn" id="exportBtn">Export Save</button>
+          <label class="btn" for="importFile">Import Save</label>
+          <input type="file" id="importFile" accept="application/json" hidden />
+          <button class="btn btn-danger" id="resetBtn">Reset Player</button>
+        </div>
+        <p class="muted small">Your progress is saved on this device only.</p>
+      </div>
+    </section>
+
+    <footer class="foot">Built for those who refuse to stay weak. Keep leveling.</footer>
+  </main>
+
+  <!-- ============ POPUPS ============ -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="sys-window modal-window">
+      <div class="sys-head"><span class="sys-icon" id="modalIcon">!</span><span id="modalHead">NOTIFICATION</span></div>
+      <div id="modalBody"></div>
+      <div class="btn-row center"><button class="btn btn-primary" id="modalOk">OK</button></div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="levelFlash" class="level-flash hidden"><div class="lf-inner"><small>LEVEL UP!</small><b id="lfLevel">2</b></div></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

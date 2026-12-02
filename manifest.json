@@ -1,0 +1,12 @@
+{
+  "name": "THE SYSTEM — Level Up Your Real Life",
+  "short_name": "The System",
+  "description": "Complete daily quests, earn EXP and rank up from E to S.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#05070f",
+  "theme_color": "#05070f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
