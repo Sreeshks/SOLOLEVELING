@@ -1,5 +1,5 @@
 /* =========================================================
-   THE SYSTEM — a real-life leveling app
+   Ascend — a real-life leveling app
    Pure HTML/CSS/JS. All progress is stored in localStorage.
    ========================================================= */
 (() => {
@@ -11,7 +11,7 @@
     AGI: "Agility",
     VIT: "Vitality",
     INT: "Intelligence",
-    PER: "Perception",
+    PER: "Focus",
   };
   const DIFF_XP = { E: 10, D: 20, C: 35, B: 50, A: 80 };
   const GOAL_XP = 15;         // per daily goal completed
@@ -47,10 +47,10 @@
     [75, "S"], [50, "A"], [35, "B"], [20, "C"], [10, "D"], [1, "E"],
   ];
 
-  const JOBS = { STR: "Warrior", AGI: "Assassin", VIT: "Guardian", INT: "Mage", PER: "Ranger" };
+  const JOBS = { STR: "Warrior", AGI: "Runner", VIT: "Guardian", INT: "Scholar", PER: "Strategist" };
 
   const TITLES = [
-    { id: "awakened", name: "The Awakened", desc: "Accept the System", test: () => true },
+    { id: "awakened", name: "The Awakened", desc: "Start your journey", test: () => true },
     { id: "persistent", name: "The Persistent", desc: "Reach a 3-day streak", test: (s) => s.bestStreak >= 3 },
     { id: "ironwill", name: "Iron Will", desc: "Reach a 7-day streak", test: (s) => s.bestStreak >= 7 },
     { id: "unbreakable", name: "Unbreakable", desc: "Reach a 30-day streak", test: (s) => s.bestStreak >= 30 },
@@ -145,13 +145,13 @@
   }
 
   // ---------- notifications ----------
-  function toast(msg, head = "SYSTEM") {
+  function toast(msg, head = "") {
     const el = document.createElement("div");
     el.className = "toast";
-    el.innerHTML = `<small>${esc(head)}</small>${msg}`;
+    el.innerHTML = `${head ? `<small>${esc(head)}</small>` : ""}${msg}`;
     const box = $("#toasts");
     box.appendChild(el);
-    while (box.children.length > 4) box.firstElementChild.remove();
+    while (box.children.length > 3) box.firstElementChild.remove();
     setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 400); }, 3200);
   }
 
@@ -190,7 +190,7 @@
     if (amount <= 0) return;
     state.xp += amount;
     state.totalXp += amount;
-    if (!silent) toast(`<b>+${amount} EXP</b> ${reason ? "· " + esc(reason) : ""}`, "EXP ACQUIRED");
+    if (!silent) toast(`<b>+${amount} EXP</b> ${reason ? "· " + esc(reason) : ""}`, "EXP gained");
     let leveled = false;
     while (state.xp >= xpNeeded(state.level)) {
       const oldRank = rankOf(state.level);
@@ -202,14 +202,15 @@
       const newRank = rankOf(state.level);
       if (newRank !== oldRank) {
         log(`Rank up! You are now ${newRank}-Rank.`);
-        modal("RANK UP", `<p>Your rank has been re-evaluated.</p><p style="font-family:Orbitron;font-size:3rem;color:#fff;text-shadow:0 0 18px #4fd8ff">${newRank}-RANK</p>`, { icon: "★" });
+        modal("Rank up", `<p>Your consistency is paying off. You are now</p><p class="big-rank">${newRank}-rank</p>`, { icon: "★" });
       }
     }
     if (leveled) {
       state.hp = maxHp(state);
       beep("level");
-      levelFlash(state.level);
-      toast(`You leveled up! <b>+${LEVEL_POINTS}</b> stat points.`, "LEVEL UP");
+      // don't stack the big level-up flash on top of a popup; the toast + confetti cover it
+      if (modalQueue.length === 0) levelFlash(state.level); else burst(70);
+      toast(`You reached level ${state.level}. <b>+${LEVEL_POINTS} stat points</b> to spend.`, "Level up");
     }
     checkTitles();
   }
@@ -224,7 +225,7 @@
       if (!state.unlocked.includes(t.id) && t.test(state)) {
         state.unlocked.push(t.id);
         log(`Title acquired: "${t.name}"`);
-        toast(`New title acquired: <b>${esc(t.name)}</b>`, "TITLE");
+        toast(`<b>${esc(t.name)}</b> is yours. Wear it from the Progress tab.`, "New title");
       }
     });
   }
@@ -247,7 +248,7 @@
       state.stats[g.stat] += 1;
       beep("ok");
       log(`Goal complete: ${g.name}. ${g.stat} +1`);
-      toast(`${esc(g.name)} complete · <b>+${GOAL_XP} EXP</b> · ${g.stat} <b>+1</b>`, "GOAL CLEARED");
+      toast(`<b>+${GOAL_XP} EXP</b> and ${STATS[g.stat]} +1`, `${g.name} done`);
       gainXp(GOAL_XP, g.name, true);
     } else {
       beep("tick");
@@ -271,15 +272,14 @@
     beep("clear");
     burst(60);
     modal(
-      "QUEST COMPLETE",
-      `<p>You have completed the Daily Quest.</p>
-       <p class="muted">Rewards have been distributed.</p>
+      "Daily quest cleared",
+      `<p>Every goal done for today. Here's what you earned:</p>
        <ul class="reward-list">
-         <li>Status Recovery <b>HP FULL</b></li>
-         <li>Ability Points <b>+${CLEAR_POINTS}</b></li>
          <li>Bonus EXP <b>+${CLEAR_XP}</b></li>
+         <li>Stat points <b>+${CLEAR_POINTS}</b></li>
          <li>Gold <b>+${CLEAR_GOLD}</b></li>
-         <li>Streak <b>${state.streak} 🔥</b></li>
+         <li>Health <b>Fully restored</b></li>
+         <li>Streak <b>${state.streak} ${state.streak === 1 ? "day" : "days"} 🔥</b></li>
        </ul>`,
       { icon: "✓" }
     );
@@ -322,15 +322,14 @@
       log(`Penalty applied: ${penaltyDays} day(s) missed. -${xpLoss} EXP, -${hpLoss} HP.`);
       beep("bad");
       modal(
-        "PENALTY",
-        `<p>You failed to complete the Daily Quest${penaltyDays > 1 ? ` for <b>${penaltyDays}</b> days` : ""}.</p>
-         <p class="danger">The penalty has been applied.</p>
-         <ul class="reward-list">
-           <li>EXP <b style="color:#ff4d6d">-${xpLoss}</b></li>
-           <li>HP <b style="color:#ff4d6d">-${hpLoss}</b></li>
-           <li>Streak <b style="color:#ff4d6d">${lostStreak} → 0</b></li>
+        "Penalty",
+        `<p>The daily quest was missed${penaltyDays > 1 ? ` for <b>${penaltyDays} days</b>` : ""}.</p>
+         <ul class="reward-list bad">
+           <li>EXP <b>−${xpLoss}</b></li>
+           <li>Health <b>−${hpLoss}</b></li>
+           <li>Streak <b>${lostStreak} → 0</b></li>
          </ul>
-         <p class="muted" style="margin-top:12px">Get up. Complete today's quest to recover.</p>`,
+         <p style="margin-top:14px">Clear today's quest to restore your health.</p>`,
         { penalty: true, icon: "✕" }
       );
     }
@@ -341,8 +340,8 @@
     state.goalRewarded = {};
     state.clearedToday = false;
     state.sides = state.sides.filter((s) => !s.done);
-    log("A new Daily Quest has arrived.");
-    toast("A new Daily Quest has arrived.", "QUEST");
+    log("New daily quest.");
+    toast("A new daily quest is ready.", "New day");
     checkTitles();
     save();
     return true;
@@ -362,43 +361,45 @@
     $("#goldCount").textContent = s.gold.toLocaleString();
     $("#soundBtn").textContent = s.sound ? "🔊" : "🔇";
 
-    // status
+    // hero
     $("#pName").textContent = s.name;
     $("#pLevel").textContent = s.level;
     $("#rankLetter").textContent = rank;
-    $("#rankBadge").className = `rank-badge r-${rank}`;
+    $("#rankBadge").className = `rank-chip r-${rank}`;
     const top = Object.keys(STATS).reduce((a, k) => (s.stats[k] > s.stats[a] ? k : a), "STR");
-    $("#pJob").textContent = s.level >= 10 ? JOBS[top] : "None (unlocks at Lv.10)";
+    $("#pJob").textContent = s.level >= 10 ? JOBS[top] : "unlocks at level 10";
     const title = TITLES.find((t) => t.id === s.title) || TITLES[0];
     $("#pTitle").textContent = title.name;
-
+    $("#orbFg").style.strokeDashoffset = 552.9 * (1 - Math.min(1, s.xp / need));
+    $("#xpNum").textContent = `${s.xp} / ${need} EXP`;
     $("#hpFill").style.width = `${(s.hp / hpMax) * 100}%`;
-    $("#hpNum").textContent = `${s.hp}/${hpMax}`;
+    $("#hpNum").textContent = `${s.hp} / ${hpMax}`;
     $("#mpFill").style.width = "100%";
-    $("#mpNum").textContent = `${mpMax}/${mpMax}`;
-    $("#xpFill").style.width = `${(s.xp / need) * 100}%`;
-    $("#xpNum").textContent = `${s.xp}/${need}`;
+    $("#mpNum").textContent = `${mpMax} / ${mpMax}`;
 
+    // stats
+    const maxStat = Math.max(20, ...Object.values(s.stats));
     const grid = $("#statsGrid");
     grid.classList.toggle("has-points", s.statPoints > 0);
-    grid.innerHTML = Object.entries(STATS)
-      .map(([k, label]) => `
-        <div class="stat" data-stat="${k}">
-          <span class="name">${k}<small>${label}</small></span>
-          <span class="num"><span>${s.stats[k]}</span><button class="plus" data-add="${k}" aria-label="Add point to ${label}">+</button></span>
-        </div>`)
-      .join("") +
-      `<div class="stat"><span class="name">GOLD<small>Currency</small></span><span class="num" style="color:var(--gold)">${s.gold}</span></div>`;
+    grid.innerHTML = Object.entries(STATS).map(([k, label]) => `
+        <div class="stat" data-stat="${k}" style="--c: var(--${k})">
+          <span class="stat-name"><span class="stat-dot"></span>${label}</span>
+          <div class="track"><div class="fill" style="width:${(s.stats[k] / maxStat) * 100}%"></div></div>
+          <span class="stat-num">${s.stats[k]}</span>
+          <button class="plus" data-add="${k}" aria-label="Add a point to ${label}" ${s.statPoints > 0 ? "" : "tabindex=\"-1\""}>+</button>
+        </div>`).join("");
     $("#statPoints").textContent = s.statPoints;
-    $("#pointsHint").textContent = s.statPoints > 0 ? "Tap + to distribute your points" : "Complete quests to earn points";
+    $("#pointsWrap").classList.toggle("has", s.statPoints > 0);
+    $("#pointsHint").textContent = s.statPoints > 0 ? "Tap + next to a stat to spend a point." : "Finish quests and level up to earn points.";
 
-    // daily ring
+    // today
     const ratio = dailyRatio();
-    $("#ringFg").style.strokeDashoffset = 326.7 * (1 - ratio);
+    $("#todayFill").style.width = `${ratio * 100}%`;
     $("#ringPct").textContent = `${Math.round(ratio * 100)}%`;
-    $("#miniMsg").innerHTML = s.clearedToday
-      ? `<span style="color:var(--green)">✓ Daily Quest cleared.</span> Rest well, Player.`
-      : ratio > 0 ? "Keep going. Don't stop now." : "Your daily quest awaits.";
+    $(".today").classList.toggle("done", s.clearedToday);
+    $("#miniMsg").textContent = s.clearedToday
+      ? "Cleared. Rest well, you earned it."
+      : ratio > 0 ? "Good start. Keep going." : "Your daily quest is waiting.";
 
     // goals
     $("#goalList").innerHTML = s.goals.length
@@ -408,32 +409,35 @@
           const big = Math.max(1, Math.round(g.target / 4));
           const done = v >= g.target;
           return `
-          <li class="goal ${done ? "done" : ""}" data-id="${g.id}">
-            <span class="goal-name">${done ? "✓ " : ""}${esc(g.name)} <span class="tag">${g.stat}</span></span>
-            <span class="goal-count">[${v}/${g.target}] ${esc(g.unit || "")}</span>
-            <div class="bar"><div class="fill" style="width:${(v / g.target) * 100}%"></div></div>
+          <li class="goal ${done ? "done" : ""}" data-id="${g.id}" style="--c: var(--${g.stat})">
+            <div class="goal-top">
+              <span class="goal-name"><span class="stat-dot"></span>${esc(g.name)}</span>
+              <span class="goal-count"><b>${v}</b> / ${g.target} ${esc(g.unit || "")}</span>
+            </div>
+            <div class="track"><div class="fill" style="width:${(v / g.target) * 100}%"></div></div>
             <div class="goal-ctrls">
-              <button class="step minus" data-step="${-small}">−${small}</button>
+              <button class="step minus" data-step="${-small}" aria-label="Remove ${small}">−${small}</button>
               <button class="step" data-step="${small}">+${small}</button>
               ${big > small ? `<button class="step" data-step="${big}">+${big}</button>` : ""}
-              <button class="step max" data-step="max">${done ? "✓ DONE" : "FINISH"}</button>
+              <button class="step max" data-step="max">${done ? "Done ✓" : "Finish"}</button>
             </div>
           </li>`;
         }).join("")
-      : `<li class="empty">No daily goals set. Add some in the System tab.</li>`;
+      : `<li class="empty">No daily goals yet. Add some in Settings.</li>`;
 
     // side quests
+    const DIFF_NAME = { E: "Easy", D: "Normal", C: "Hard", B: "Very hard", A: "Epic" };
     $("#sideList").innerHTML = s.sides.length
       ? s.sides.map((q) => `
-          <li class="side ${q.done ? "done" : ""}" data-id="${q.id}">
-            <button class="check" aria-label="Toggle complete">${q.done ? "✓" : ""}</button>
+          <li class="side ${q.done ? "done" : ""}" data-id="${q.id}" style="--c: var(--${q.stat})">
+            <button class="check" aria-label="${q.done ? "Mark not done" : "Mark done"}">${q.done ? "✓" : ""}</button>
             <span class="side-name">${esc(q.name)}</span>
-            <span class="side-meta">${q.diff}-RANK · ${q.stat}</span>
-            <button class="del" aria-label="Delete">✕</button>
+            <span class="side-meta">${DIFF_NAME[q.diff] || ""}, ${STATS[q.stat]}</span>
+            <button class="del" aria-label="Delete quest">✕</button>
           </li>`).join("")
-      : `<li class="empty">No side quests. Add your own challenges below.</li>`;
+      : `<li class="empty">Nothing here yet. Add a task below.</li>`;
 
-    // records
+    // progress
     $("#rTotalXp").textContent = s.totalXp.toLocaleString();
     $("#rBest").textContent = s.bestStreak;
     $("#rCleared").textContent = s.cleared;
@@ -454,21 +458,21 @@
       const has = unlocked.includes(t.id);
       const eq = s.title === t.id;
       return `<li class="title-item ${has ? "" : "locked"} ${eq ? "equipped" : ""}">
-        <span><b>${has ? esc(t.name) : "???"}</b><br><small>${esc(t.desc)}</small></span>
-        ${has ? `<button class="btn equip" data-title="${t.id}" ${eq ? "disabled" : ""}>${eq ? "EQUIPPED" : "EQUIP"}</button>` : "🔒"}
+        <span><b>${has ? esc(t.name) : "Locked title"}</b><small>${esc(t.desc)}</small></span>
+        ${has ? `<button class="btn btn-ghost equip" data-title="${t.id}" ${eq ? "disabled" : ""}>${eq ? "Wearing" : "Wear"}</button>` : `<span class="lock">🔒</span>`}
       </li>`;
     }).join("");
 
     $("#logList").innerHTML = s.log.length
-      ? s.log.map((l) => `<li><time>${esc(l.t)}</time>${esc(l.msg)}</li>`).join("")
-      : `<li class="empty">No records yet.</li>`;
+      ? s.log.map((l) => `<li><time>${esc(l.t)}</time><span>${esc(l.msg)}</span></li>`).join("")
+      : `<li class="empty">Your activity will show up here.</li>`;
 
     // settings goals
     $("#editGoals").innerHTML = s.goals.map((g) => `
       <li class="edit-goal" data-id="${g.id}">
-        <span><b>${esc(g.name)}</b> — ${g.target} ${esc(g.unit || "")} <span class="side-meta">· ${g.stat}</span></span>
+        <span><b>${esc(g.name)}</b>, ${g.target} ${esc(g.unit || "")}<span class="side-meta">${STATS[g.stat]}</span></span>
         <button class="del" aria-label="Remove goal">✕</button>
-      </li>`).join("") || `<li class="empty">No goals.</li>`;
+      </li>`).join("") || `<li class="empty">No goals yet. Add one below.</li>`;
   }
 
   // ---------- timer ----------
@@ -532,7 +536,7 @@
             state.gold += 20;
             log(`Side quest cleared: ${q.name}`);
             beep("ok");
-            toast(`${esc(q.name)} · <b>+${DIFF_XP[q.diff] || 20} EXP</b> · ${q.stat} <b>+1</b> · Gold <b>+20</b>`, "SIDE QUEST CLEARED");
+            toast(`<b>+${DIFF_XP[q.diff] || 20} EXP</b>, ${STATS[q.stat]} +1, 20 gold`, `${q.name} done`);
             gainXp(DIFF_XP[q.diff] || 20, q.name, true);
           }
         } else {
@@ -548,7 +552,7 @@
       if (!name) return;
       state.sides.push({ id: uid(), name, stat: $("#sideStat").value, diff: $("#sideDiff").value, done: false });
       $("#sideName").value = "";
-      toast(`Side quest added: <b>${esc(name)}</b>`, "QUEST");
+      toast(`Added <b>${esc(name)}</b> to side quests.`);
       save(); render();
     });
 
@@ -560,7 +564,7 @@
       state.goals.push({ id: uid(), name, target, unit: $("#goalUnit").value.trim(), stat: $("#goalStat").value });
       state.clearedToday = state.clearedToday && state.goals.every(goalDone);
       $("#goalForm").reset();
-      toast(`Daily goal added: <b>${esc(name)}</b>`, "SYSTEM");
+      toast(`Added <b>${esc(name)}</b> to your daily goals.`);
       save(); render();
     });
 
@@ -585,7 +589,7 @@
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `system-save-${dateKey()}.json`;
+      a.download = `ascend-backup-${dateKey()}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
@@ -598,20 +602,20 @@
         if (!data || !data.name || !data.stats || !Array.isArray(data.goals)) throw new Error("bad");
         state = data;
         save(); processDayChange(); render();
-        toast("Save file loaded.", "SYSTEM");
+        toast("Backup imported.");
       } catch (err) {
-        toast("That file is not a valid save.", "ERROR");
+        toast("This file isn't an Ascend backup. Choose a file exported from Settings.", "Import failed");
       }
       e.target.value = "";
     });
 
     $("#resetBtn").addEventListener("click", () => {
       modal(
-        "WARNING",
-        `<p>This will erase all progress for <b>${esc(state.name)}</b>.</p>
-         <p class="muted">Type <b>RESET</b> to confirm.</p>
-         <input id="resetConfirm" class="reset-input" style="margin-top:8px;padding:8px;text-align:center;background:#050a19;border:1px solid #ff4d6d;border-radius:3px;color:#fff;width:100%" />
-         <button class="btn btn-danger" id="resetGo" style="margin-top:10px;width:100%">ERASE PLAYER</button>`,
+        "Erase all progress?",
+        `<p>This deletes every level, stat and streak for <b>${esc(state.name)}</b>. It can't be undone.</p>
+         <p>Type <b>RESET</b> to confirm.</p>
+         <input id="resetConfirm" class="reset-input" aria-label="Type RESET to confirm" />
+         <button class="btn btn-danger wide" id="resetGo" style="margin-top:10px">Erase progress</button>`,
         { penalty: true, icon: "!" }
       );
       setTimeout(() => {
@@ -638,7 +642,7 @@
   // ---------- awakening ----------
   function startAwakening() {
     $("#awakening").classList.remove("hidden");
-    const text = "[ The System has chosen you. ]\n\nYou have been granted the power to grow stronger every single day.\n\nWill you accept?";
+    const text = "Turn your daily habits into a game.\nFinish quests, earn EXP, and level up for real.";
     const el = $("#awakenText");
     let i = 0;
     const type = () => {
@@ -662,17 +666,16 @@
       if (!name) return;
       state = newState(name, path);
       state.unlocked = ["awakened"];
-      log(`${name} has awakened as a Player.`);
+      log(`${name} started their journey.`);
       save();
       burst(100);
       beep("level");
       $("#awakening").classList.add("hidden");
       showApp();
       modal(
-        "WELCOME, PLAYER",
-        `<p>Welcome, <b>${esc(name)}</b>.</p>
-         <p>Your first <b>Daily Quest</b> has arrived. Complete every goal before midnight to earn EXP, stat points and gold.</p>
-         <p class="danger">Miss a day and a penalty will be applied.</p>`,
+        `Welcome, ${name}`,
+        `<p>Your first daily quest is ready. Finish every goal before midnight to earn EXP, stat points and gold.</p>
+         <p>Skip a day and you lose EXP, health and your streak.</p>`,
         { icon: "!" }
       );
     });
@@ -693,39 +696,42 @@
     canvas.height = innerHeight * devicePixelRatio;
     ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   }
-  function spawn(burstMode = false) {
+  const HUES = ["#ffd38a", "#ff9066", "#ff5c8d", "#b9a3ff", "#7fe3b9"];
+  let running = false;
+  function spawn() {
+    const a = Math.random() * Math.PI * 2;
+    const v = 3 + Math.random() * 6;
     return {
-      x: burstMode ? innerWidth / 2 + (Math.random() - 0.5) * 120 : Math.random() * innerWidth,
-      y: burstMode ? innerHeight / 2 + (Math.random() - 0.5) * 60 : innerHeight + 10,
-      vx: burstMode ? (Math.random() - 0.5) * 6 : (Math.random() - 0.5) * 0.2,
-      vy: burstMode ? (Math.random() - 0.7) * 6 : -(0.2 + Math.random() * 0.6),
-      r: Math.random() * 2 + 0.6,
-      life: burstMode ? 90 : Infinity,
-      hue: Math.random() < 0.15 ? 265 : 195,
+      x: innerWidth / 2, y: innerHeight * 0.42,
+      vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3,
+      w: 5 + Math.random() * 6, h: 3 + Math.random() * 4,
+      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3,
+      life: 110, color: HUES[(Math.random() * HUES.length) | 0],
     };
   }
-  function burst(n) { for (let i = 0; i < n; i++) parts.push(spawn(true)); }
+  function burst(n) {
+    if (reduceMotion) return;
+    for (let i = 0; i < n; i++) parts.push(spawn());
+    if (!running) { running = true; requestAnimationFrame(animate); }
+  }
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   function animate() {
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    const ambient = parts.filter((p) => p.life === Infinity).length;
-    if (ambient < Math.min(70, innerWidth / 14)) parts.push(spawn());
     parts.forEach((p) => {
-      p.x += p.vx; p.y += p.vy;
-      if (p.life !== Infinity) { p.life--; p.vy += 0.03; }
-      const alpha = p.life === Infinity ? 0.55 : Math.max(0, p.life / 90);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${p.hue}, 100%, 70%, ${alpha})`;
-      ctx.shadowBlur = 8; ctx.shadowColor = `hsl(${p.hue}, 100%, 60%)`;
-      ctx.fill();
+      p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.vx *= 0.985; p.rot += p.vr; p.life--;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.life / 40);
+      ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
     });
-    parts = parts.filter((p) => p.y > -20 && p.life > 0);
-    requestAnimationFrame(animate);
+    parts = parts.filter((p) => p.life > 0 && p.y < innerHeight + 40);
+    if (parts.length) requestAnimationFrame(animate);
+    else { running = false; ctx.clearRect(0, 0, innerWidth, innerHeight); }
   }
   addEventListener("resize", resize);
   resize();
-  if (!reduceMotion) animate();
 
   // ---------- boot ----------
   bindEvents();

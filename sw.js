@@ -1,5 +1,5 @@
 // Simple offline cache so the app works without internet once installed.
-const CACHE = "the-system-v1";
+const CACHE = "ascend-v2";
 const ASSETS = ["./", "index.html", "style.css", "app.js", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", (e) => {

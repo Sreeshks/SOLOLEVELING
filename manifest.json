@@ -1,12 +1,17 @@
 {
-  "name": "THE SYSTEM — Level Up Your Real Life",
-  "short_name": "The System",
-  "description": "Complete daily quests, earn EXP and rank up from E to S.",
+  "name": "Ascend \u2014 level up your real life",
+  "short_name": "Ascend",
+  "description": "Turn your daily habits into a game. Finish quests, earn EXP and rank up.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#05070f",
-  "theme_color": "#05070f",
+  "background_color": "#1a1230",
+  "theme_color": "#1a1230",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
